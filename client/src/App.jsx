@@ -1,5 +1,6 @@
 
-import { Routes, Route, useLocation } from 'react-router-dom'
+import { Routes, Route, useLocation, Navigate } from 'react-router-dom'
+import { getAuthToken, getStoredUser } from './api/client.js'
 
 // Components
 import Navbar from './components/Navbar.jsx'
@@ -21,113 +22,161 @@ import MerchantDashboard from './pages/MerchantDashboard.jsx'
 import ManageProducts from './pages/ManageProducts.jsx'
 import ManageOrders from './pages/ManageOrders.jsx'
 
-// Della - Authentication & Account
+// Authentication & Account
 import Login from './pages/Login.jsx'
 import Register from './pages/Register.jsx'
 import Profile from './pages/Profile.jsx'
 
+// Memeriksa login dan role pengguna.
+function ProtectedRoute({ children, allowedRoles }) {
+    const token = getAuthToken()
+    const user = getStoredUser()
+
+    if (!token || !user) {
+        return <Navigate to="/login" replace />
+    }
+
+    if (allowedRoles && !allowedRoles.includes(user.role)) {
+        return <Navigate to={user.role === 'merchant' ? '/merchant/dashboard' : '/explore'} replace />
+    }
+
+    return children
+}
+
+// Halaman khusus pengguna yang belum login.
+function GuestRoute({ children }) {
+    const token = getAuthToken()
+    const user = getStoredUser()
+
+    if (token && user) {
+        return (
+            <Navigate
+                to={user.role === 'merchant' ? '/merchant/dashboard' : '/explore'}
+                replace
+            />
+        )
+    }
+
+    return children
+}
+
 export default function App() {
-  const location = useLocation()
+    const location = useLocation()
 
-  // Hide Navbar and Footer on Login and Register pages
-  const isAuthPage = [
-    '/login',
-    '/register',
-  ].includes(location.pathname)
+    const isAuthPage = [
+        '/login',
+        '/register',
+    ].includes(location.pathname)
 
-  return (
-    <div className="flex min-h-screen flex-col">
+    return (
+        <div className="flex min-h-screen flex-col">
 
-      {/* Navbar */}
-      {!isAuthPage && <Navbar />}
+            {!isAuthPage && <Navbar />}
 
-      {/* Main Content */}
-      <main className="flex-1">
-        <Routes>
+            <main className="flex-1">
+                <Routes>
 
-          {/* =========================
-              MAIN PAGES
-          ========================= */}
-          <Route
-            path="/"
-            element={<Home />}
-          />
+                    {/* MAIN PAGES */}
+                    <Route path="/" element={<Home />} />
+                    <Route path="/explore" element={<Explore />} />
 
-          <Route
-            path="/explore"
-            element={<Explore />}
-          />
+                    {/* PRODUCT & ORDER PAGES */}
+                    <Route path="/produk/:id" element={<ProductDetail />} />
 
-          {/* =========================
-              PRODUCT & ORDER PAGES
-          ========================= */}
-          <Route
-            path="/produk/:id"
-            element={<ProductDetail />}
-          />
+                    <Route path="/cart" element={<Cart />} />
 
-          <Route
-            path="/cart"
-            element={<Cart />}
-          />
+                    <Route
+                        path="/checkout"
+                        element={
+                            <ProtectedRoute allowedRoles={['konsumen']}>
+                                <Checkout />
+                            </ProtectedRoute>
+                        }
+                    />
 
-          <Route
-            path="/checkout"
-            element={<Checkout />}
-          />
+                    <Route
+                        path="/pesanan/:id"
+                        element={
+                            <ProtectedRoute allowedRoles={['konsumen']}>
+                                <OrderConfirmation />
+                            </ProtectedRoute>
+                        }
+                    />
 
-          <Route
-            path="/pesanan/:id"
-            element={<OrderConfirmation />}
-          />
+                    <Route
+                        path="/my-orders"
+                        element={
+                            <ProtectedRoute allowedRoles={['konsumen']}>
+                                <MyOrders />
+                            </ProtectedRoute>
+                        }
+                    />
 
-          <Route
-            path="/my-orders"
-            element={<MyOrders />}
-          />
+                    {/* MERCHANT PAGES */}
+                    <Route
+                        path="/merchant/dashboard"
+                        element={
+                            <ProtectedRoute allowedRoles={['merchant']}>
+                                <MerchantDashboard />
+                            </ProtectedRoute>
+                        }
+                    />
 
-          {/* =========================
-              MERCHANT PAGES
-          ========================= */}
-          <Route
-            path="/merchant/dashboard"
-            element={<MerchantDashboard />}
-          />
+                    <Route
+                        path="/merchant/products"
+                        element={
+                            <ProtectedRoute allowedRoles={['merchant']}>
+                                <ManageProducts />
+                            </ProtectedRoute>
+                        }
+                    />
 
-          <Route
-            path="/merchant/products"
-            element={<ManageProducts />}
-          />
+                    <Route
+                        path="/merchant/orders"
+                        element={
+                            <ProtectedRoute allowedRoles={['merchant']}>
+                                <ManageOrders />
+                            </ProtectedRoute>
+                        }
+                    />
 
-          <Route
-            path="/merchant/orders"
-            element={<ManageOrders />}
-          />
+                    {/* AUTHENTICATION */}
+                    <Route
+                        path="/login"
+                        element={
+                            <GuestRoute>
+                                <Login />
+                            </GuestRoute>
+                        }
+                    />
 
-          {/* =========================
-              DELLA - AUTHENTICATION
-          ========================= */}
-          <Route
-            path="/login"
-            element={<Login />}
-          />
+                    <Route
+                        path="/register"
+                        element={
+                            <GuestRoute>
+                                <Register />
+                            </GuestRoute>
+                        }
+                    />
 
-          <Route
-            path="/register"
-            element={<Register />}
-          />
+                    {/* PROFILE */}
+                    <Route
+                        path="/profile"
+                        element={
+                            <ProtectedRoute allowedRoles={['konsumen', 'merchant']}>
+                                <Profile />
+                            </ProtectedRoute>
+                        }
+                    />
 
-          <Route
-            path="/profile"
-            element={<Profile />}
-          />
+                    {/* HALAMAN TIDAK DITEMUKAN */}
+                    <Route path="*" element={<Navigate to="/" replace />} />
 
-        </Routes>
-      </main>
+                </Routes>
+            </main>
 
-      {/* Footer */}
-      {!isAuthPage && <Footer />}
+            {!isAuthPage && <Footer />}
 
-    </div>
-  )
+        </div>
+    )
 }
