@@ -1,10 +1,15 @@
 
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../components/AuthLayout'
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || ''
+
 export default function Register() {
+    const navigate = useNavigate()
+
     const [showPassword, setShowPassword] = useState(false)
+    const [loading, setLoading] = useState(false)
 
     const [form, setForm] = useState({
         name: '',
@@ -12,6 +17,10 @@ export default function Register() {
         password: '',
         confirmPassword: '',
         role: 'konsumen',
+        phone: '',
+        business_name: '',
+        address: '',
+        area: '',
     })
 
     const [error, setError] = useState('')
@@ -29,16 +38,18 @@ export default function Register() {
         setSuccess('')
     }
 
-    function handleSubmit(e) {
+    async function handleSubmit(e) {
         e.preventDefault()
 
         setError('')
         setSuccess('')
 
-        // Validasi input
+        const cleanName = form.name.trim()
+        const cleanEmail = form.email.trim().toLowerCase()
+
         if (
-            !form.name.trim() ||
-            !form.email.trim() ||
+            !cleanName ||
+            !cleanEmail ||
             !form.password ||
             !form.confirmPassword
         ) {
@@ -46,36 +57,88 @@ export default function Register() {
             return
         }
 
-        // Validasi format email
-        const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-        if (!emailPattern.test(form.email)) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
             setError('Please enter a valid email address.')
             return
         }
 
-        // Validasi panjang password
         if (form.password.length < 8) {
             setError('Password must contain at least 8 characters.')
             return
         }
 
-        // Validasi konfirmasi password
         if (form.password !== form.confirmPassword) {
             setError('Passwords do not match.')
             return
         }
 
-        // Validasi berhasil (backend belum terhubung)
-        setSuccess(
-            'Your information is valid! Account registration will be connected to the server soon.'
-        )
+        if (
+            form.role === 'merchant' &&
+            (
+                !form.business_name.trim() ||
+                !form.address.trim() ||
+                !form.area.trim()
+            )
+        ) {
+            setError('Please complete your business information.')
+            return
+        }
 
-        console.log('Registration data:', {
-            name: form.name,
-            email: form.email,
+        const payload = {
+            name: cleanName,
+            email: cleanEmail,
+            password: form.password,
             role: form.role,
-        })
+            phone: form.phone.trim(),
+            business_name: form.role === 'merchant'
+                ? form.business_name.trim()
+                : null,
+            address: form.role === 'merchant'
+                ? form.address.trim()
+                : null,
+            area: form.role === 'merchant'
+                ? form.area.trim()
+                : form.area.trim(),
+        }
+
+        try {
+            setLoading(true)
+
+            const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(payload),
+            })
+
+            const data = await response.json()
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Registration failed.')
+            }
+
+            setSuccess('Account created successfully. Redirecting to login...')
+
+            setTimeout(() => {
+                navigate('/login', {
+                    replace: true,
+                    state: {
+                        registeredEmail: cleanEmail,
+                    },
+                })
+            }, 1200)
+        } catch (err) {
+            console.error('Register error:', err)
+
+            setError(
+                err.message === 'Failed to fetch'
+                    ? 'Unable to connect to the server. Please try again.'
+                    : err.message || 'Registration failed. Please try again.'
+            )
+        } finally {
+            setLoading(false)
+        }
     }
 
     return (
@@ -91,12 +154,8 @@ export default function Register() {
             </div>
 
             <form onSubmit={handleSubmit} className="auth-form">
-
-                {/* Full Name */}
                 <div className="auth-field">
-                    <label htmlFor="register-name">
-                        Full Name
-                    </label>
+                    <label htmlFor="register-name">Full Name</label>
 
                     <input
                         id="register-name"
@@ -106,14 +165,12 @@ export default function Register() {
                         value={form.name}
                         onChange={handleChange}
                         autoComplete="name"
+                        required
                     />
                 </div>
 
-                {/* Email */}
                 <div className="auth-field">
-                    <label htmlFor="register-email">
-                        Email Address
-                    </label>
+                    <label htmlFor="register-email">Email Address</label>
 
                     <input
                         id="register-email"
@@ -123,14 +180,26 @@ export default function Register() {
                         value={form.email}
                         onChange={handleChange}
                         autoComplete="email"
+                        required
                     />
                 </div>
 
-                {/* Password */}
                 <div className="auth-field">
-                    <label htmlFor="register-password">
-                        Password
-                    </label>
+                    <label htmlFor="register-phone">Phone Number</label>
+
+                    <input
+                        id="register-phone"
+                        name="phone"
+                        type="tel"
+                        placeholder="Enter your phone number"
+                        value={form.phone}
+                        onChange={handleChange}
+                        autoComplete="tel"
+                    />
+                </div>
+
+                <div className="auth-field">
+                    <label htmlFor="register-password">Password</label>
 
                     <div className="auth-password-wrap">
                         <input
@@ -141,11 +210,11 @@ export default function Register() {
                             value={form.password}
                             onChange={handleChange}
                             autoComplete="new-password"
+                            required
                         />
                     </div>
                 </div>
 
-                {/* Confirm Password */}
                 <div className="auth-field">
                     <div className="auth-label-row">
                         <label htmlFor="register-confirm">
@@ -169,14 +238,12 @@ export default function Register() {
                         value={form.confirmPassword}
                         onChange={handleChange}
                         autoComplete="new-password"
+                        required
                     />
                 </div>
 
-                {/* Account Role */}
                 <div className="auth-field">
-                    <label htmlFor="register-role">
-                        Account Type
-                    </label>
+                    <label htmlFor="register-role">Account Type</label>
 
                     <select
                         id="register-role"
@@ -184,49 +251,88 @@ export default function Register() {
                         value={form.role}
                         onChange={handleChange}
                     >
-                        <option value="konsumen">
-                            Consumer
-                        </option>
-
-                        <option value="merchant">
-                            Merchant
-                        </option>
+                        <option value="konsumen">Consumer</option>
+                        <option value="merchant">Merchant</option>
                     </select>
                 </div>
 
-                {/* Error Message */}
+                {form.role === 'merchant' && (
+                    <>
+                        <div className="auth-field">
+                            <label htmlFor="register-business">
+                                Business Name
+                            </label>
+
+                            <input
+                                id="register-business"
+                                name="business_name"
+                                type="text"
+                                placeholder="Enter your business name"
+                                value={form.business_name}
+                                onChange={handleChange}
+                                required
+                            />
+                        </div>
+
+                        <div className="auth-field">
+                            <label htmlFor="register-address">
+                                Business Address
+                            </label>
+
+                            <input
+                                id="register-address"
+                                name="address"
+                                type="text"
+                                placeholder="Enter your business address"
+                                value={form.address}
+                                onChange={handleChange}
+                                required
+                            />
+                        </div>
+
+                        <div className="auth-field">
+                            <label htmlFor="register-area">
+                                Business Area
+                            </label>
+
+                            <input
+                                id="register-area"
+                                name="area"
+                                type="text"
+                                placeholder="Example: Jakarta Selatan"
+                                value={form.area}
+                                onChange={handleChange}
+                                required
+                            />
+                        </div>
+                    </>
+                )}
+
                 {error && (
                     <p className="auth-message" role="alert">
                         {error}
                     </p>
                 )}
 
-                {/* Success Message */}
                 {success && (
-                    <p
-                        className="auth-message"
-                        role="status"
-                    >
+                    <p className="auth-message" role="status">
                         {success}
                     </p>
                 )}
 
-                {/* Submit */}
                 <button
                     type="submit"
                     className="auth-submit"
+                    disabled={loading}
                 >
-                    Create Account
-                    <span>→</span>
+                    {loading ? 'Creating Account...' : 'Create Account'}
+                    {!loading && <span>→</span>}
                 </button>
-
             </form>
 
             <p className="auth-switch">
                 Already have an account?{' '}
-                <Link to="/login">
-                    Sign in
-                </Link>
+                <Link to="/login">Sign in</Link>
             </p>
         </AuthLayout>
     )

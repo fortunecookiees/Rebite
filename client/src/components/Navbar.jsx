@@ -1,7 +1,9 @@
+
 import { useEffect, useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { useCartCount } from '../hooks/useCartCount.js'
+import { getAuthToken, getStoredUser, clearAuth } from '../api/client.js'
 
 // Icon garis sederhana untuk menu
 const ICONS = {
@@ -24,6 +26,12 @@ const ICONS = {
       <path d="M5 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5" />
     </>
   ),
+  receipt: (
+    <>
+      <path d="M5 3h14v18l-3-2-4 2-4-2-3 2z" />
+      <path d="M9 8h6M9 12h6M9 16h3" />
+    </>
+  ),
 }
 
 function NavIcon({ name }) {
@@ -33,12 +41,6 @@ function NavIcon({ name }) {
     </svg>
   )
 }
-
-const NAV_LINKS = [
-  { to: '/', label: 'Home', icon: 'home', end: true },
-  { to: '/explore', label: 'Explore', icon: 'explore' },
-  { to: '/merchant/dashboard', label: 'Merchant', icon: 'store' },
-]
 
 const linkClass = ({ isActive }) =>
   `inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold ${
@@ -52,16 +54,50 @@ const mobileLinkClass = ({ isActive }) =>
 
 export default function Navbar() {
   const [open, setOpen] = useState(false)
+  const [user, setUser] = useState(() => {
+    return getAuthToken() ? getStoredUser() : null
+  })
+
   const cartCount = useCartCount()
+  const navigate = useNavigate()
+
   const close = () => setOpen(false)
 
-  // Tutup menu HP dengan tombol Escape
+  // Perbarui informasi akun ketika berpindah halaman.
+  useEffect(() => {
+    const currentUser = getAuthToken() ? getStoredUser() : null
+    setUser(currentUser)
+  }, [])
+
+  // Tutup menu HP dengan tombol Escape.
   useEffect(() => {
     if (!open) return
+
     const onKey = (e) => e.key === 'Escape' && setOpen(false)
+
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
+
+  // Navigasi berdasarkan role pengguna.
+  const navLinks = user?.role === 'merchant'
+    ? [
+        { to: '/merchant/dashboard', label: 'Dashboard', icon: 'store' },
+        { to: '/merchant/products', label: 'Produk', icon: 'explore' },
+        { to: '/merchant/orders', label: 'Pesanan', icon: 'home' },
+      ]
+    : [
+        { to: '/', label: 'Home', icon: 'home', end: true },
+        { to: '/explore', label: 'Explore', icon: 'explore' },
+        { to: '/my-orders', label: 'Riwayat Pesanan', icon: 'receipt' },
+      ]
+
+  function handleLogout() {
+    clearAuth()
+    setUser(null)
+    close()
+    navigate('/login', { replace: true })
+  }
 
   return (
     <header className="sticky top-0 z-40 bg-mocha text-cream shadow-[0_2px_0_rgb(0_0_0/0.08)]">
@@ -77,23 +113,49 @@ export default function Navbar() {
 
         {/* Desktop / tablet */}
         <div className="hidden items-center gap-1 md:flex">
-          {NAV_LINKS.map((l) => (
+          {navLinks.map((l) => (
             <NavLink key={l.to} to={l.to} end={l.end} className={linkClass}>
               <NavIcon name={l.icon} />
               {l.label}
             </NavLink>
           ))}
-          <NavLink to="/cart" className={linkClass}>
-            <span aria-hidden="true">🛒</span> Keranjang{cartCount > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full bg-caramel px-1 text-[11px] text-mocha-dark">{cartCount}</span>}
-          </NavLink>
-          {/* Halaman login dibuat Della */}
-          <Link
-            to="/login"
-            className="ml-2 inline-flex min-h-11 items-center gap-2 rounded-full bg-caramel px-5 text-sm font-bold text-mocha-dark hover:brightness-105"
-          >
-            <NavIcon name="user" />
-            Masuk
-          </Link>
+
+          {user?.role !== 'merchant' && (
+            <NavLink to="/cart" className={linkClass}>
+              <span aria-hidden="true">🛒</span>
+              Keranjang
+              {cartCount > 0 && (
+                <span className="grid h-5 min-w-5 place-items-center rounded-full bg-caramel px-1 text-[11px] text-mocha-dark">
+                  {cartCount}
+                </span>
+              )}
+            </NavLink>
+          )}
+
+          {user ? (
+            <>
+              <NavLink to="/profile" className={linkClass}>
+                <NavIcon name="user" />
+                Profil
+              </NavLink>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="ml-2 inline-flex min-h-11 items-center rounded-full bg-caramel px-5 text-sm font-bold text-mocha-dark hover:brightness-105"
+              >
+                Keluar
+              </button>
+            </>
+          ) : (
+            <Link
+              to="/login"
+              className="ml-2 inline-flex min-h-11 items-center gap-2 rounded-full bg-caramel px-5 text-sm font-bold text-mocha-dark hover:brightness-105"
+            >
+              <NavIcon name="user" />
+              Masuk
+            </Link>
+          )}
         </div>
 
         {/* Tombol hamburger HP */}
@@ -127,21 +189,50 @@ export default function Navbar() {
             className="overflow-hidden border-t border-cream/15 md:hidden"
           >
             <div className="flex flex-col gap-1 px-4 pb-4 pt-2">
-              {NAV_LINKS.map((l) => (
-                <NavLink key={l.to} to={l.to} end={l.end} onClick={close} className={mobileLinkClass}>
+              {navLinks.map((l) => (
+                <NavLink
+                  key={l.to}
+                  to={l.to}
+                  end={l.end}
+                  onClick={close}
+                  className={mobileLinkClass}
+                >
                   <NavIcon name={l.icon} />
                   {l.label}
                 </NavLink>
               ))}
-              <NavLink to="/cart" onClick={close} className={mobileLinkClass}>🛒 Keranjang {cartCount > 0 && `(${cartCount})`}</NavLink>
-              <Link
-                to="/login"
-                onClick={close}
-                className="mt-2 flex min-h-12 items-center justify-center gap-2 rounded-full bg-caramel font-bold text-mocha-dark"
-              >
-                <NavIcon name="user" />
-                Masuk
-              </Link>
+
+              {user?.role !== 'merchant' && (
+                <NavLink to="/cart" onClick={close} className={mobileLinkClass}>
+                  🛒 Keranjang {cartCount > 0 && `(${cartCount})`}
+                </NavLink>
+              )}
+
+              {user ? (
+                <>
+                  <NavLink to="/profile" onClick={close} className={mobileLinkClass}>
+                    <NavIcon name="user" />
+                    Profil
+                  </NavLink>
+
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="mt-2 flex min-h-12 items-center justify-center rounded-full bg-caramel font-bold text-mocha-dark"
+                  >
+                    Keluar
+                  </button>
+                </>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={close}
+                  className="mt-2 flex min-h-12 items-center justify-center gap-2 rounded-full bg-caramel font-bold text-mocha-dark"
+                >
+                  <NavIcon name="user" />
+                  Masuk
+                </Link>
+              )}
             </div>
           </motion.div>
         )}

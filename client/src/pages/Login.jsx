@@ -1,29 +1,93 @@
+
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import AuthLayout from '../components/AuthLayout'
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || ''
+
 export default function Login() {
+    const navigate = useNavigate()
+
     const [showPassword, setShowPassword] = useState(false)
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [remember, setRemember] = useState(false)
     const [error, setError] = useState('')
+    const [loading, setLoading] = useState(false)
 
-    function handleSubmit(e) {
+    async function handleSubmit(e) {
         e.preventDefault()
         setError('')
 
-        if (!email.trim() || !password) {
+        const cleanEmail = email.trim().toLowerCase()
+
+        if (!cleanEmail || !password) {
             setError('Please enter your email and password.')
             return
         }
 
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
             setError('Please enter a valid email address.')
             return
         }
 
-        setError('The login interface is ready. Authentication will be connected to the backend next.')
+        try {
+            setLoading(true)
+
+            const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    email: cleanEmail,
+                    password,
+                }),
+            })
+
+            const data = await response.json().catch(() => ({}))
+
+            if (!response.ok) {
+                throw new Error(data.message || 'Login failed.')
+            }
+
+            if (!data.token || !data.user) {
+                throw new Error('Invalid response from server.')
+            }
+
+            if (!data.user.id || !['konsumen', 'merchant'].includes(data.user.role)) {
+                throw new Error('Invalid user information received from server.')
+            }
+
+            // Bersihkan sesi login sebelumnya.
+            localStorage.removeItem('rebite_token')
+            localStorage.removeItem('rebite_user')
+            sessionStorage.removeItem('rebite_token')
+            sessionStorage.removeItem('rebite_user')
+
+            // Simpan sesi berdasarkan pilihan Remember Me.
+            const storage = remember ? localStorage : sessionStorage
+
+            storage.setItem('rebite_token', data.token)
+            storage.setItem('rebite_user', JSON.stringify(data.user))
+
+            // Arahkan pengguna berdasarkan role akun.
+            if (data.user.role === 'merchant') {
+                navigate('/merchant/dashboard', { replace: true })
+            } else {
+                navigate('/explore', { replace: true })
+            }
+        } catch (err) {
+            console.error('Login error:', err)
+
+            setError(
+                err.message === 'Failed to fetch'
+                    ? 'Unable to connect to the server. Please try again.'
+                    : err.message || 'Login failed. Please try again.'
+            )
+        } finally {
+            setLoading(false)
+        }
     }
 
     return (
@@ -44,15 +108,13 @@ export default function Login() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         autoComplete="email"
+                        required
                     />
                 </div>
 
                 <div className="auth-field">
                     <div className="auth-label-row">
                         <label htmlFor="login-password">Password</label>
-                        <button type="button" className="auth-text-button">
-                            Forgot password?
-                        </button>
                     </div>
 
                     <div className="auth-password-wrap">
@@ -63,12 +125,13 @@ export default function Login() {
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             autoComplete="current-password"
+                            required
                         />
 
                         <button
                             type="button"
                             className="auth-show-password"
-                            onClick={() => setShowPassword(!showPassword)}
+                            onClick={() => setShowPassword((prev) => !prev)}
                             aria-label={showPassword ? 'Hide password' : 'Show password'}
                         >
                             {showPassword ? 'Hide' : 'Show'}
@@ -85,10 +148,19 @@ export default function Login() {
                     <span>Remember me</span>
                 </label>
 
-                {error && <p className="auth-message">{error}</p>}
+                {error && (
+                    <p className="auth-message" role="alert">
+                        {error}
+                    </p>
+                )}
 
-                <button type="submit" className="auth-submit">
-                    Sign In <span>→</span>
+                <button
+                    type="submit"
+                    className="auth-submit"
+                    disabled={loading}
+                >
+                    {loading ? 'Signing In...' : 'Sign In'}
+                    {!loading && <span>→</span>}
                 </button>
             </form>
 
