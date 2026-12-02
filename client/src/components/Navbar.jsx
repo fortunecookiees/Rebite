@@ -32,6 +32,14 @@ const ICONS = {
       <path d="M9 8h6M9 12h6M9 16h3" />
     </>
   ),
+  food: (
+    <>
+      <path d="M5 3v7a2.5 2.5 0 0 0 5 0V3" />
+      <path d="M7.5 3v18" />
+      <path d="M19 3v18" />
+      <path d="M19 3a3.5 3.5 0 0 0-3.5 3.5V12h3.5" />
+    </>
+  ),
 }
 
 function NavIcon({ name }) {
@@ -83,8 +91,8 @@ export default function Navbar() {
   const navLinks = user?.role === 'merchant'
     ? [
         { to: '/merchant/dashboard', label: 'Dashboard', icon: 'store' },
-        { to: '/merchant/products', label: 'Produk', icon: 'explore' },
-        { to: '/merchant/orders', label: 'Pesanan', icon: 'home' },
+        { to: '/merchant/products', label: 'Produk', icon: 'food' },
+        { to: '/merchant/orders', label: 'Pesanan', icon: 'receipt' },
       ]
     : [
         { to: '/', label: 'Home', icon: 'home', end: true },
