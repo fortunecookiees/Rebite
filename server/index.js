@@ -1,6 +1,9 @@
 
 require('dotenv').config();
 
+// Server hosting biasanya berjalan di UTC. Tanggal dari database (WIB) dibaca dengan zona ini.
+process.env.TZ = process.env.TZ || 'Asia/Jakarta';
+
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
