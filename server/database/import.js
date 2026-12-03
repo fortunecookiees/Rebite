@@ -1,12 +1,21 @@
 // Import file SQL ke database yang ada di .env (atau variabel DB_* yang sedang aktif).
 // Contoh:
 //   npm run db:import -- schema.sql seed-demo.sql
-// Untuk database Railway, isi dulu DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME
-// dengan data "Public Network" dari Railway (lihat panduan deploy).
+// Untuk database Railway, cukup isi DATABASE_URL dengan MYSQL_PUBLIC_URL dari Railway:
+//   $env:DATABASE_URL = "mysql://root:xxx@xxx.proxy.rlwy.net:12345/railway"
 const fs = require('fs');
 const path = require('path');
 const mysql = require('mysql2/promise');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+
+if (process.env.DATABASE_URL) {
+  const url = new URL(process.env.DATABASE_URL);
+  process.env.DB_HOST = url.hostname;
+  process.env.DB_PORT = url.port || '3306';
+  process.env.DB_USER = decodeURIComponent(url.username);
+  process.env.DB_PASSWORD = decodeURIComponent(url.password);
+  process.env.DB_NAME = url.pathname.replace('/', '') || process.env.DB_NAME;
+}
 
 async function main() {
   const files = process.argv.slice(2);
