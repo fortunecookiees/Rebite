@@ -53,6 +53,7 @@ CREATE TABLE orders (
   status ENUM('Pesanan Baru', 'Siap Diambil', 'Selesai', 'Dibatalkan') NOT NULL DEFAULT 'Pesanan Baru',
   cancel_reason VARCHAR(255),
   pickup_deadline DATETIME NOT NULL,
+  completed_at DATETIME NULL,              -- waktu pesanan berstatus Selesai
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (consumer_id) REFERENCES users(id),
