@@ -51,6 +51,9 @@ app.use('/api/orders', require('./routes/orders'));
 // Route merchant
 app.use('/api/merchant', require('./routes/merchant'));
 
+// Route feedback pengguna
+app.use('/api/feedback', require('./routes/feedback'));
+
 // Route tidak ditemukan
 app.use((req, res) => {
   res.status(404).json({

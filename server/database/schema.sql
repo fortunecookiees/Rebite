@@ -4,6 +4,7 @@
 CREATE DATABASE IF NOT EXISTS rebite;
 USE rebite;
 
+DROP TABLE IF EXISTS feedback;
 DROP TABLE IF EXISTS order_items;
 DROP TABLE IF EXISTS orders;
 DROP TABLE IF EXISTS products;
@@ -69,6 +70,17 @@ CREATE TABLE order_items (
   quantity INT NOT NULL,
   FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
   FOREIGN KEY (product_id) REFERENCES products(id)
+);
+
+-- Masukan pengguna (halaman Feedback). user_id jadi NULL kalau akunnya dihapus.
+CREATE TABLE feedback (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NULL,
+  rating TINYINT NOT NULL,                 -- 1 sampai 5 bintang
+  category ENUM('Saran', 'Masalah', 'Pujian', 'Lainnya') NOT NULL DEFAULT 'Saran',
+  message TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
 -- =========================================================

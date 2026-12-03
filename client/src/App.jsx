@@ -9,6 +9,7 @@ import Footer from './components/Footer.jsx'
 // Main Pages
 import Home from './pages/Home.jsx'
 import Explore from './pages/Explore.jsx'
+import Landing from './pages/Landing.jsx'
 
 // Product & Order Pages
 import ProductDetail from './pages/ProductDetail.jsx'
@@ -26,6 +27,8 @@ import ManageOrders from './pages/ManageOrders.jsx'
 import Login from './pages/Login.jsx'
 import Register from './pages/Register.jsx'
 import Profile from './pages/Profile.jsx'
+import Onboarding from './pages/Onboarding.jsx'
+import Feedback from './pages/Feedback.jsx'
 
 // Memeriksa login dan role pengguna.
 function ProtectedRoute({ children, allowedRoles }) {
@@ -38,6 +41,23 @@ function ProtectedRoute({ children, allowedRoles }) {
 
     if (allowedRoles && !allowedRoles.includes(user.role)) {
         return <Navigate to={user.role === 'merchant' ? '/merchant/dashboard' : '/explore'} replace />
+    }
+
+    return children
+}
+
+// Pengunjung baru (belum login & belum pernah melihat onboarding) diarahkan ke /onboarding dulu.
+function FirstVisit({ children }) {
+    let seen = true
+
+    try {
+        seen = localStorage.getItem('rebite_onboarded') === '1'
+    } catch {
+        // Penyimpanan browser tidak tersedia, lewati onboarding.
+    }
+
+    if (!seen && !getAuthToken()) {
+        return <Navigate to="/onboarding" replace />
     }
 
     return children
@@ -66,6 +86,7 @@ export default function App() {
     const isAuthPage = [
         '/login',
         '/register',
+        '/onboarding',
     ].includes(location.pathname)
 
     return (
@@ -77,8 +98,10 @@ export default function App() {
                 <Routes>
 
                     {/* MAIN PAGES */}
-                    <Route path="/" element={<Home />} />
+                    <Route path="/" element={<FirstVisit><Home /></FirstVisit>} />
+                    <Route path="/onboarding" element={<Onboarding />} />
                     <Route path="/explore" element={<Explore />} />
+                    <Route path="/landing" element={<Landing />} />
 
                     {/* PRODUCT & ORDER PAGES */}
                     <Route path="/produk/:id" element={<ProductDetail />} />
@@ -165,6 +188,15 @@ export default function App() {
                         element={
                             <ProtectedRoute allowedRoles={['konsumen', 'merchant']}>
                                 <Profile />
+                            </ProtectedRoute>
+                        }
+                    />
+
+                    <Route
+                        path="/feedback"
+                        element={
+                            <ProtectedRoute allowedRoles={['konsumen', 'merchant']}>
+                                <Feedback />
                             </ProtectedRoute>
                         }
                     />

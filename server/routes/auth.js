@@ -1,6 +1,7 @@
 
 const express = require('express');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
 const { authenticateToken } = require('../middleware/auth');
@@ -361,6 +362,105 @@ router.put('/me', authenticateToken, async (req, res) => {
     res.status(500).json({
       message: 'Gagal memperbarui profil.'
     });
+  }
+});
+
+// DELETE ACCOUNT
+// Akun tanpa riwayat pesanan dihapus permanen. Akun yang punya riwayat pesanan
+// dianonimkan supaya riwayat transaksi pihak lain tetap utuh.
+router.delete('/me', authenticateToken, async (req, res) => {
+  const { password } = req.body || {};
+
+  if (!password) {
+    return res.status(400).json({
+      message: 'Masukkan password untuk menghapus akun.'
+    });
+  }
+
+  const connection = await db.getConnection();
+  let transactionStarted = false;
+
+  try {
+    const [users] = await connection.execute(
+      'SELECT id, role, password FROM users WHERE id = ?',
+      [req.user.id]
+    );
+
+    if (!users.length) {
+      return res.status(404).json({
+        message: 'Pengguna tidak ditemukan.'
+      });
+    }
+
+    const validPassword = await bcrypt.compare(password, users[0].password);
+
+    // 403, bukan 401: client menganggap 401 sebagai sesi habis lalu otomatis logout
+    if (!validPassword) {
+      return res.status(403).json({
+        message: 'Password salah.'
+      });
+    }
+
+    const [[activeOrders]] = await connection.execute(
+      `SELECT COUNT(*) AS total
+       FROM orders
+       WHERE (consumer_id = ? OR merchant_id = ?)
+         AND status IN ('Pesanan Baru', 'Siap Diambil')`,
+      [req.user.id, req.user.id]
+    );
+
+    if (Number(activeOrders.total) > 0) {
+      return res.status(409).json({
+        message: 'Masih ada pesanan yang belum selesai. Selesaikan atau batalkan pesanan tersebut sebelum menghapus akun.'
+      });
+    }
+
+    const [[allOrders]] = await connection.execute(
+      'SELECT COUNT(*) AS total FROM orders WHERE consumer_id = ? OR merchant_id = ?',
+      [req.user.id, req.user.id]
+    );
+
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    if (Number(allOrders.total) === 0) {
+      // Produk merchant ikut terhapus lewat ON DELETE CASCADE
+      await connection.execute('DELETE FROM users WHERE id = ?', [req.user.id]);
+    } else {
+      // Sembunyikan produk dari katalog dan hapus data pribadi.
+      // Nama usaha & alamat toko dibiarkan supaya riwayat pesanan konsumen tetap terbaca.
+      await connection.execute('UPDATE products SET stock = 0 WHERE merchant_id = ?', [req.user.id]);
+
+      const randomPassword = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+
+      await connection.execute(
+        `UPDATE users
+         SET name = 'Akun dihapus',
+             email = ?,
+             password = ?,
+             phone = NULL,
+             area = CASE WHEN role = 'merchant' THEN area ELSE NULL END
+         WHERE id = ?`,
+        [`deleted-${req.user.id}-${Date.now()}@rebite.invalid`, randomPassword, req.user.id]
+      );
+    }
+
+    await connection.commit();
+    transactionStarted = false;
+
+    res.json({
+      message: 'Akun berhasil dihapus.'
+    });
+  } catch (error) {
+    if (transactionStarted) await connection.rollback();
+
+    console.error('Delete account error:', error);
+
+    res.status(500).json({
+      message: 'Gagal menghapus akun.'
+    });
+  } finally {
+    connection.release();
   }
 });
 

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { apiRequest, clearAuth, getStoredUser } from '../api/client'
 import '../styles/Auth.css'
+import DeleteAccount from '../components/DeleteAccount.jsx'
 
 export default function Profile() {
     const navigate = useNavigate()
@@ -374,6 +375,28 @@ export default function Profile() {
                         >
                             Logout
                         </button>
+                    </div>
+                </section>
+
+                {/* Feedback & hapus akun */}
+                <section className="mt-6 space-y-6 rounded-3xl border border-latte bg-white p-6 text-left sm:p-8">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <h2 className="font-display text-xl font-bold">Beri feedback</h2>
+                            <p className="mt-1 text-sm text-coffee">Ceritakan pengalamanmu memakai ReBite.</p>
+                        </div>
+                        <Link
+                            to="/feedback"
+                            className="inline-flex min-h-11 items-center rounded-full bg-caramel px-5 text-sm font-bold text-mocha-dark hover:brightness-105"
+                        >
+                            Kirim feedback
+                        </Link>
+                    </div>
+
+                    <div className="border-t border-dashed border-latte pt-6">
+                        <h2 className="font-display text-xl font-bold">Hapus akun</h2>
+                        <p className="mb-4 mt-1 text-sm text-coffee">Menghapus akun dan data pribadimu dari ReBite.</p>
+                        <DeleteAccount />
                     </div>
                 </section>
             </div>
